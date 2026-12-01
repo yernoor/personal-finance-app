@@ -41,7 +41,6 @@ import dev.yernur.moneytracker.data.db.AccountEntity
 import dev.yernur.moneytracker.data.db.CategoryEntity
 import dev.yernur.moneytracker.data.db.TransactionType
 import dev.yernur.moneytracker.data.db.AppDatabase
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -55,7 +54,8 @@ import kotlinx.coroutines.runBlocking
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp")
 class PhoneScreenFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private lateinit var container: AppContainer
 
@@ -76,9 +76,6 @@ class PhoneScreenFlowTest {
             CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { AppRoot() } }
         }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun eventually(condition: () -> Boolean) {
         val deadline = System.nanoTime() + 5_000_000_000L

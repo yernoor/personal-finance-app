@@ -24,7 +24,6 @@ import dev.yernur.moneytracker.data.db.CategoryEntity
 import dev.yernur.moneytracker.data.db.TransactionType
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -33,7 +32,8 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class AnalysisFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
 
     @Before
@@ -47,9 +47,6 @@ class AnalysisFlowTest {
         container.ledger.saveTransaction(TransactionDraft(null, TransactionType.Expense, "main", "cafe", 100_000, today.minusMonths(1).toString(), null, emptySet()))
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { AppRoot() } } }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun waitFor(tag: String) = compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
 

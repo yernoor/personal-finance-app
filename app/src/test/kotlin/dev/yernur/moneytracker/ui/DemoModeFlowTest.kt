@@ -13,7 +13,6 @@ import dev.yernur.moneytracker.AppContainer
 import dev.yernur.moneytracker.LocalAppContainer
 import dev.yernur.moneytracker.data.AppSettings
 import dev.yernur.moneytracker.data.db.AppDatabase
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -23,12 +22,10 @@ import org.robolectric.RobolectricTestRunner
 /** More -> About: demo mode goes on after a confirmation, and back to the real data only with the PIN when one is set. */
 @RunWith(RobolectricTestRunner::class)
 class DemoModeFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
     private val switches = mutableListOf<Boolean>()
-
-    @After
-    fun tearDown() = db.close()
 
     private fun start(demo: Boolean, pin: String? = null) {
         val container = AppContainer(db, AppSettings(), demoMode = demo, switchDemoMode = { switches += it })

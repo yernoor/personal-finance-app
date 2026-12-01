@@ -29,7 +29,6 @@ import dev.yernur.moneytracker.data.db.CategoryEntity
 import dev.yernur.moneytracker.data.db.RateEntity
 import dev.yernur.moneytracker.data.db.TransactionType
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -42,7 +41,8 @@ import org.robolectric.annotation.Config
 /** Drives the real navigation and screens against an in-memory database (no emulator needed). */
 @RunWith(RobolectricTestRunner::class)
 class AppFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
 
     @Before
@@ -63,9 +63,6 @@ class AppFlowTest {
             CompositionLocalProvider(LocalAppContainer provides AppContainer(db)) { AppTheme { AppRoot() } }
         }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun account(uid: String, title: String, currency: String, ignore: Boolean) =
         AccountEntity(uid, title, currency, "cash", null, 0, null, ignore, true, false, false, "", "")

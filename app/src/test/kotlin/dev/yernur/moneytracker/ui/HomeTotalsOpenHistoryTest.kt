@@ -12,7 +12,6 @@ import dev.yernur.moneytracker.AppContainer
 import dev.yernur.moneytracker.LocalAppContainer
 import dev.yernur.moneytracker.data.AppSettings
 import dev.yernur.moneytracker.data.db.AppDatabase
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -21,7 +20,8 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class HomeTotalsOpenHistoryTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
 
     @Before
@@ -29,9 +29,6 @@ class HomeTotalsOpenHistoryTest {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides AppContainer(db, AppSettings())) { AppTheme { AppRoot() } } }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun waitForTag(tag: String) = compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 

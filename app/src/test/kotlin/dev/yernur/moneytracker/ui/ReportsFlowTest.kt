@@ -26,7 +26,6 @@ import dev.yernur.moneytracker.data.db.TransactionType
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import androidx.compose.ui.semantics.getOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -37,7 +36,8 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class ReportsFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private lateinit var container: AppContainer
     private val today = LocalDate.now()
@@ -62,9 +62,6 @@ class ReportsFlowTest {
             CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { AppRoot() } }
         }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun draft(category: String, amount: Long, type: TransactionType) =
         TransactionDraft(null, type, "main", category, amount, today.toString(), null, emptySet())

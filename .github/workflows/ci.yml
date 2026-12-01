@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # tag.yml starts it when a merge gets no release
 
 jobs:
   test:
@@ -20,4 +21,8 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-37.0"
       # The tests that read the real backup skip themselves when data/ is absent (it is git-ignored).
-      - run: ./gradlew testDebugUnitTest assembleDebug
+      - if: github.event_name != 'push'
+        run: ./gradlew testDebugUnitTest assembleDebug
+      # On main the release tests this very commit; this run only compiles, to fill the cache that pull requests and releases read.
+      - if: github.event_name == 'push'
+        run: ./gradlew assembleDebug assembleDebugUnitTest

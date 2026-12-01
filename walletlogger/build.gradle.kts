@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     alias(libs.plugins.android.application)
 }
@@ -17,7 +19,10 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.jvmArgs("--enable-native-access=ALL-UNNAMED") } // Robolectric loads its native runtime: allowed, so JDK 25 does not warn
+        unitTests.all {
+            it.jvmArgs("--enable-native-access=ALL-UNNAMED") // Robolectric loads its native runtime: allowed, so JDK 25 does not warn
+            it.testLogging.exceptionFormat = TestExceptionFormat.FULL // a CI-only failure leaves nothing but the log
+        }
     }
 }
 

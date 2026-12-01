@@ -12,7 +12,6 @@ import androidx.test.core.app.ApplicationProvider
 import dev.yernur.moneytracker.AppContainer
 import dev.yernur.moneytracker.LocalAppContainer
 import dev.yernur.moneytracker.data.db.AppDatabase
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -21,11 +20,9 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class DateSelectorTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
-
-    @After
-    fun tearDown() = db.close()
 
     private fun count(tag: String) = compose.onAllNodesWithTag(tag).fetchSemanticsNodes().size
 

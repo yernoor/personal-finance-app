@@ -18,7 +18,6 @@ import dev.yernur.moneytracker.data.db.AccountEntity
 import dev.yernur.moneytracker.data.db.AppDatabase
 import dev.yernur.moneytracker.data.db.TransferEntity
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -28,7 +27,8 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class TransferScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
 
     @Before
@@ -41,9 +41,6 @@ class TransferScreenTest {
             ),
         )
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun show(uid: String?, kind: EntryKind) = compose.setContent {
         CompositionLocalProvider(LocalAppContainer provides AppContainer(db)) { AppTheme { EntryScreen(uid, kind, onLeave = {}) } }

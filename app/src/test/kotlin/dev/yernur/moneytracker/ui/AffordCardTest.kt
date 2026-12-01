@@ -19,7 +19,6 @@ import dev.yernur.moneytracker.data.db.CategoryEntity
 import dev.yernur.moneytracker.data.db.TransactionType
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -29,7 +28,8 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class AffordCardTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private lateinit var container: AppContainer
 
@@ -43,9 +43,6 @@ class AffordCardTest {
         container.ledger.saveTransaction(TransactionDraft(null, TransactionType.Income, "main", null, 100_000_000, LocalDate.now().toString(), null, emptySet()))
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { AffordCard() } } }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun check(price: String) {
         compose.onNodeWithTag("afford-card-price").performTextInput(price)

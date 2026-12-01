@@ -3,16 +3,21 @@
 ## Branches
 - `main` is always releasable. Do not commit to it directly.
 - Work on a branch per change (`feat/…`, `fix/…`, `docs/…`, `chore/…`), push it, open a pull request into `main`.
-  The **CI** workflow (`.github/workflows/ci.yml`) runs the unit tests and a debug build on every pull request.
+  The **CI** workflow (`.github/workflows/ci.yml`) runs the unit tests and a debug build on every pull request. On a push to `main` it only
+  compiles: that fills the Gradle cache, which only `main` writes and pull requests and tags read. The release tests the merged commit;
+  when a merge gets no release, the Tag workflow starts CI with tests on `main` instead.
 - Commit messages: `type: subject`, one line (see the global style in CLAUDE.md).
 
 ## Cutting a release
 1. Every PR raises `versionCode` and `versionName` in `app/build.gradle.kts` (what X, Y and Z mean: CLAUDE.md). Merge it.
 2. The **Tag** workflow (`.github/workflows/tag.yml`) pushes `v<versionName>` on the merged commit and starts the Release workflow on that tag.
    A merge that did not raise `versionName` above the newest tag makes the Tag run fail and releases nothing (two PRs that picked the same
-   version included). If it failed halfway, re-run it. Unverified until the first merge runs it on GitHub.
-3. The **Release** workflow (`.github/workflows/release.yml`) refuses a tag that differs from `versionName`, runs the tests,
-   builds `assembleRelease` signed with your key, and attaches `money-tracker-v0.2.0.apk` to a GitHub release.
+   version included). If it failed halfway, re-run it.
+3. The **Release** workflow (`.github/workflows/release.yml`) refuses a tag that differs from `versionName`, then runs the tests and the
+   signed `:app:assembleRelease` side by side. Only when both succeed does it attach `money-tracker-vX.Y.Z.apk` to a GitHub release.
+   The signing secrets reach only the build job; only the publish job can write to the repo. The signed APK waits for publishing as a
+   workflow artifact (1 day), so anyone signed in to GitHub can download it even when the tests failed and nothing was released.
+   After that day "Re-run failed jobs" no longer finds it: use "Re-run all jobs".
 
 ## Wallet Logger
 Not released through GitHub (owner decision 2026-11-10; the one pre-release and its tag were deleted). Build it locally and install over adb: docs/WALLET_LOGGER.md.
