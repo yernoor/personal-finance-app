@@ -93,7 +93,9 @@ import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dev.yernur.moneytracker.data.AccentPalette
@@ -344,6 +346,9 @@ fun EntryScreen(uid: String?, kind: EntryKind, onLeave: () -> Unit) {
     val options by vm.options.collectAsStateWithLifecycle()
     val balances by vm.balances.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    // Not saveable, so hidden balances are masked again whenever the screen is rebuilt.
+    var reveal by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { reveal = false } // the screen stays composed under the app lock
     var addingTag by remember { mutableStateOf(false) }
     val isTransfer = vm.kind == EntryKind.Transfer
     var swaps by remember { mutableStateOf(0) }
@@ -424,17 +429,18 @@ fun EntryScreen(uid: String?, kind: EntryKind, onLeave: () -> Unit) {
                 }
             }
 
+            val eye: @Composable () -> Unit = { if (options.accounts.any { it.ignoreInBalance }) RevealButton(reveal) { reveal = !reveal } }
             if (isTransfer) {
-                AccountLabel("From account", vm.accountUid != null, "clear-from", vm::clearAccount)
-                AccountStrip(options.accounts, balances, vm.accountUid, "from", blockedUid = vm.toAccountUid, rejection = vm.rejection?.takeIf { it.side == "from" }, onPick = vm::pickAccount)
+                AccountLabel("From account", vm.accountUid != null, "clear-from", vm::clearAccount, eye)
+                AccountStrip(options.accounts, balances, vm.accountUid, "from", blockedUid = vm.toAccountUid, rejection = vm.rejection?.takeIf { it.side == "from" }, reveal = reveal, onPick = vm::pickAccount)
             } else {
-                Text("Account", style = MaterialTheme.typography.labelLarge)
-                AccountPicker(options.accounts, balances, vm.accountUid, "account", onPick = vm::pickAccount)
+                AccountLabel("Account", trailing = eye)
+                AccountPicker(options.accounts, balances, vm.accountUid, "account", reveal = reveal, onPick = vm::pickAccount)
             }
             if (isTransfer) {
                 SwapDivider(swaps, enabled = vm.accountUid != null && vm.toAccountUid != null) { swaps++; vm.swapAccounts() }
                 AccountLabel("To account", vm.toAccountUid != null, "clear-to", vm::clearToAccount)
-                AccountStrip(options.accounts, balances, vm.toAccountUid, "to", blockedUid = vm.accountUid, rejection = vm.rejection?.takeIf { it.side == "to" }, onPick = vm::pickToAccount)
+                AccountStrip(options.accounts, balances, vm.toAccountUid, "to", blockedUid = vm.accountUid, rejection = vm.rejection?.takeIf { it.side == "to" }, reveal = reveal, onPick = vm::pickToAccount)
             } else {
                 val type = if (vm.kind == EntryKind.Income) TransactionType.Income else TransactionType.Expense
                 Text("Category", style = MaterialTheme.typography.labelLarge)
@@ -470,13 +476,14 @@ fun EntryScreen(uid: String?, kind: EntryKind, onLeave: () -> Unit) {
     if (confirmDelete) ConfirmDialog("Delete this entry?", "Delete", { confirmDelete = false }) { confirmDelete = false; vm.delete(onBack) }
 }
 
-/** The label above an account block, with its clear button at the right. The button fades instead of appearing, so the row never changes height and nothing below it moves. */
+/** The label above an account block, with its clear button (if [onClear]) and then [trailing] at the right. The button fades instead of appearing, so the row never changes height and nothing below it moves. */
 @Composable
-private fun AccountLabel(text: String, hasAccount: Boolean, clearTag: String, onClear: () -> Unit) {
+private fun AccountLabel(text: String, hasAccount: Boolean = false, clearTag: String = "", onClear: (() -> Unit)? = null, trailing: @Composable () -> Unit = {}) {
     val alpha by animateFloatAsState(if (hasAccount) 1f else 0f, tween(200), label = "clear-alpha")
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        IconButton(onClear, enabled = hasAccount, modifier = Modifier.size(40.dp).alpha(alpha).testTag(clearTag)) { Icon(Icons.Outlined.Close, "Clear $text", Modifier.size(20.dp)) }
+        if (onClear != null) IconButton(onClear, enabled = hasAccount, modifier = Modifier.size(40.dp).alpha(alpha).testTag(clearTag)) { Icon(Icons.Outlined.Close, "Clear $text", Modifier.size(20.dp)) }
+        trailing()
     }
 }
 
