@@ -79,6 +79,17 @@ Not known: reports/charts, budgets UI, recurring items, widgets, search, filters
 - Commit each one when it is done and its tests pass, one semantic-style line each (see the global instructions).
 - Tests and docs for a change go in that change's commit, not a separate one.
 
+## Emulator verification (owner's rule)
+- Every new feature or fix that changes the app's behavior is verified on the emulator before it is called done.
+- If the verification loop is complex, let the owner define it, or let the owner run the app tests himself (only if complex).
+
+## Pull requests and versions (owner's rule)
+- Every PR into origin also bumps `versionCode` (+1) and `versionName` in `app/build.gradle.kts`, as its own commit. Tags are `vX.Y.Z`:
+  - **X**: major release, only when the owner has confirmed it.
+  - **Y**: medium release (a couple of new features etc.).
+  - **Z**: bugfixes etc.
+- Merging the PR pushes the tag and starts the release without any input (`.github/workflows/tag.yml`, docs/RELEASING.md). Do not tag by hand.
+
 ## Code style (owner's preferences)
 - Minimal, readable code over clever abstractions; data-driven config over scattered branching.
 - Explicit `!= null` checks in Kotlin where it clarifies; small functions; no speculative generality.
