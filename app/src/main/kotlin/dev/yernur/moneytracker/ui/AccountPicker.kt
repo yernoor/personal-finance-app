@@ -44,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -86,16 +87,18 @@ private fun AccountBalance(account: AccountEntity, balance: Long?, reveal: Boole
     }
 }
 
-/** The eye that shows or masks the balances of every hidden account. */
+/** The eye that shows or masks the balances of every hidden account. It fades in only while one is on screen ([visible]). */
 @Composable
-fun RevealButton(revealed: Boolean, onToggle: () -> Unit) {
+fun RevealButton(visible: Boolean, revealed: Boolean, onToggle: () -> Unit) {
     val action = if (revealed) "Hide hidden balances" else "Show hidden balances"
-    IconButton(onToggle, Modifier.size(40.dp).semantics { contentDescription = action }.testTag("reveal-balances")) {
-        Crossfade(revealed, animationSpec = revealFade(), label = "eye") { open ->
-            Icon(
-                if (open) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, Modifier.size(20.dp),
-                tint = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    AnimatedVisibility(visible, enter = fadeIn(revealFade()), exit = fadeOut(revealFade())) {
+        IconButton({ if (visible) onToggle() }, Modifier.size(40.dp).semantics { contentDescription = action }.testTag("reveal-balances")) {
+            Crossfade(revealed, animationSpec = revealFade(), label = "eye") { open ->
+                Icon(
+                    if (open) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, Modifier.size(20.dp),
+                    tint = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
     }
 }
@@ -168,9 +171,10 @@ fun AccountPicker(
     /** Always the one-line form, however many accounts are visible (the Wallet payment sheet, where room is short). */
     compact: Boolean = false,
     reveal: Boolean = false,
+    expandedState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
     onPick: (String) -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by expandedState
     val visible = accounts.filter { !it.ignoreInBalance }
     val chosen = accounts.firstOrNull { it.uid == selected }
     if (compact || visible.size <= 1) {

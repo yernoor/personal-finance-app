@@ -131,6 +131,31 @@ class AccountPickerTest {
     }
 
     @Test
+    fun theEyeIsThereOnlyWhileHiddenAccountsAre_andTuckingThemAwayMasksAgain() = eyeFollows("account-line")
+
+    @Test
+    fun theEyeFollowsTheHiddenTile_withSeveralVisibleAccounts() {
+        runBlocking { db.accountDao().upsert(db.accountDao().getAll().single { it.uid == "main" }.copy(uid = "cash", title = "Cash")) }
+        waitForTag("account-hidden-toggle")
+        eyeFollows("account-hidden-toggle")
+    }
+
+    private fun eyeFollows(toggle: String) {
+        fun tapToggle() = compose.onNodeWithTag(toggle).performSemanticsAction(SemanticsActions.OnClick)
+        waitForTag(toggle)
+        assertEquals(0, count("reveal-balances"))
+        tapToggle()
+        waitForTag("reveal-balances")
+        compose.onNodeWithTag("reveal-balances").performClick()
+        compose.onNodeWithTag("account-usd").assertTextEquals("Dollars", "$0")
+        tapToggle()
+        compose.waitUntil(10_000) { count("reveal-balances") == 0 }
+        tapToggle()
+        waitForTag("reveal-balances")
+        compose.onNodeWithTag("account-usd").assertTextEquals("Dollars", "•••• USD")
+    }
+
+    @Test
     fun withoutHiddenAccounts_thereIsNoEye() {
         runBlocking { db.accountDao().upsert(db.accountDao().getAll().single { it.uid == "usd" }.copy(ignoreInBalance = false)) }
         compose.waitUntil(10_000) { count("account-main") > 0 } // two visible accounts: tiles

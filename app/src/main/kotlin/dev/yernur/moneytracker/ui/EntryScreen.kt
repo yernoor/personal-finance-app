@@ -429,13 +429,15 @@ fun EntryScreen(uid: String?, kind: EntryKind, onLeave: () -> Unit) {
                 }
             }
 
-            val eye: @Composable () -> Unit = { if (options.accounts.any { it.ignoreInBalance }) RevealButton(reveal) { reveal = !reveal } }
             if (isTransfer) {
-                AccountLabel("From account", vm.accountUid != null, "clear-from", vm::clearAccount, eye)
+                AccountLabel("From account", vm.accountUid != null, "clear-from", vm::clearAccount) { RevealButton(options.accounts.any { it.ignoreInBalance }, reveal) { reveal = !reveal } }
                 AccountStrip(options.accounts, balances, vm.accountUid, "from", blockedUid = vm.toAccountUid, rejection = vm.rejection?.takeIf { it.side == "from" }, reveal = reveal, onPick = vm::pickAccount)
             } else {
-                AccountLabel("Account", trailing = eye)
-                AccountPicker(options.accounts, balances, vm.accountUid, "account", reveal = reveal, onPick = vm::pickAccount)
+                val expanded = rememberSaveable { mutableStateOf(false) }
+                val hiddenOnScreen = options.accounts.any { it.ignoreInBalance && (expanded.value || it.uid == vm.accountUid) }
+                LaunchedEffect(hiddenOnScreen) { if (!hiddenOnScreen) reveal = false }
+                AccountLabel("Account") { RevealButton(hiddenOnScreen, reveal) { reveal = !reveal } }
+                AccountPicker(options.accounts, balances, vm.accountUid, "account", reveal = reveal, expandedState = expanded, onPick = vm::pickAccount)
             }
             if (isTransfer) {
                 SwapDivider(swaps, enabled = vm.accountUid != null && vm.toAccountUid != null) { swaps++; vm.swapAccounts() }
