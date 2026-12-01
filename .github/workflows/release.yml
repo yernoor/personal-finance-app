@@ -1,9 +1,10 @@
 name: Release
 
-# Push a tag like v0.2.0 to publish a signed APK as a GitHub release.
+# Runs on a tag like v0.2.0 (tag.yml starts it after a merge) and publishes a signed APK as a GitHub release.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -47,4 +48,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "money-tracker-$GITHUB_REF_NAME.apk"
-          gh release create "$GITHUB_REF_NAME" "money-tracker-$GITHUB_REF_NAME.apk" --title "$GITHUB_REF_NAME" --generate-notes
+          # The in-app updater reads only GitHub's "latest": an older release that finishes late must not take it.
+          newest=$(git ls-remote --tags --refs origin 'v*' | sed 's|.*refs/tags/||' | sort -V | tail -n 1)
+          latest=true; if [ "$newest" != "$GITHUB_REF_NAME" ]; then latest=false; fi
+          gh release create "$GITHUB_REF_NAME" "money-tracker-$GITHUB_REF_NAME.apk" --title "$GITHUB_REF_NAME" --generate-notes --latest=$latest

@@ -7,13 +7,10 @@
 - Commit messages: `type: subject`, one line (see the global style in CLAUDE.md).
 
 ## Cutting a release
-1. In a branch: raise `versionCode` and `versionName` in `app/build.gradle.kts`, merge the PR.
-2. Tag the merge commit and push the tag:
-   ```bash
-   git switch main && git pull
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
+1. Every PR raises `versionCode` and `versionName` in `app/build.gradle.kts` (what X, Y and Z mean: CLAUDE.md). Merge it.
+2. The **Tag** workflow (`.github/workflows/tag.yml`) pushes `v<versionName>` on the merged commit and starts the Release workflow on that tag.
+   A merge that did not raise `versionName` above the newest tag makes the Tag run fail and releases nothing (two PRs that picked the same
+   version included). If it failed halfway, re-run it. Unverified until the first merge runs it on GitHub.
 3. The **Release** workflow (`.github/workflows/release.yml`) refuses a tag that differs from `versionName`, runs the tests,
    builds `assembleRelease` signed with your key, and attaches `money-tracker-v0.2.0.apk` to a GitHub release.
 
@@ -48,7 +45,6 @@ Build a signed APK locally with the same names exported as environment variables
   uninstall first, which deletes the app's local data. Re-import your `.mmbackup` afterwards (or tap Sync now on the Google Sheets screen before uninstalling, so the sheet has your latest data).
 - Google sign-in needs a **second Android OAuth client** for the release SHA-1 (printed by the `keytool -list` line above), same
   package name `dev.yernur.moneytracker`: docs/GOOGLE_SETUP.md step 5.
-- Not yet run: both workflows have never run on GitHub; the first run may need small fixes (SDK install step, action versions).
 
 ## In-app updates (More -> App updates)
 - The app asks GitHub for `releases/latest` of this public repo (no token; 60 requests/hour per IP is the unauthenticated limit, checked on the real API).
