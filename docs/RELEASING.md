@@ -10,9 +10,12 @@
 1. Every PR raises `versionCode` and `versionName` in `app/build.gradle.kts` (what X, Y and Z mean: CLAUDE.md). Merge it.
 2. The **Tag** workflow (`.github/workflows/tag.yml`) pushes `v<versionName>` on the merged commit and starts the Release workflow on that tag.
    A merge that did not raise `versionName` above the newest tag makes the Tag run fail and releases nothing (two PRs that picked the same
-   version included). If it failed halfway, re-run it. Unverified until the first merge runs it on GitHub.
-3. The **Release** workflow (`.github/workflows/release.yml`) refuses a tag that differs from `versionName`, runs the tests,
-   builds `assembleRelease` signed with your key, and attaches `money-tracker-v0.2.0.apk` to a GitHub release.
+   version included). If it failed halfway, re-run it.
+3. The **Release** workflow (`.github/workflows/release.yml`) refuses a tag that differs from `versionName`, then runs the tests and the
+   signed `:app:assembleRelease` side by side. Only when both succeed does it attach `money-tracker-vX.Y.Z.apk` to a GitHub release.
+   The signing secrets reach only the build job; only the publish job can write to the repo. The signed APK waits for publishing as a
+   workflow artifact (1 day), so anyone signed in to GitHub can download it even when the tests failed and nothing was released.
+   After that day "Re-run failed jobs" no longer finds it: use "Re-run all jobs".
 
 ## Wallet Logger
 Not released through GitHub (owner decision 2026-11-10; the one pre-release and its tag were deleted). Build it locally and install over adb: docs/WALLET_LOGGER.md.
