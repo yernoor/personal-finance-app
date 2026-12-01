@@ -14,8 +14,8 @@ android {
         applicationId = "dev.yernur.moneytracker"
         minSdk = 36
         targetSdk = 36
-        versionCode = 25
-        versionName = "0.8.5"
+        versionCode = 26
+        versionName = "0.8.6"
     }
 
     // Release signing comes from the environment (CI secrets, or exported locally); nothing about the key is in git.
