@@ -23,7 +23,6 @@ import dev.yernur.moneytracker.data.db.CategoryEntity
 import dev.yernur.moneytracker.data.db.TransactionEntity
 import dev.yernur.moneytracker.data.db.TransactionType
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -34,7 +33,8 @@ import org.robolectric.RobolectricTestRunner
 /** The setup guide opens by itself only on a fresh install, can be stepped through and closed, and reopens from More. */
 @RunWith(RobolectricTestRunner::class)
 class SetupGuideFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private val settings = AppSettings().apply { setSetupGuideSeen(false) }
 
@@ -42,9 +42,6 @@ class SetupGuideFlowTest {
     fun setUp() {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun launch() = compose.setContent {
         CompositionLocalProvider(LocalAppContainer provides AppContainer(db, settings)) { AppTheme { AppRoot() } }

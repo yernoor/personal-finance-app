@@ -15,7 +15,6 @@ import dev.yernur.moneytracker.data.AppSettings
 import dev.yernur.moneytracker.data.db.AccountEntity
 import dev.yernur.moneytracker.data.db.AppDatabase
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,7 +28,8 @@ import org.robolectric.RobolectricTestRunner
 /** More -> Automation: nothing is read until the owner consents, and the default account is remembered. */
 @RunWith(RobolectricTestRunner::class)
 class WalletSettingsFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private val settings = AppSettings()
 
@@ -41,9 +41,6 @@ class WalletSettingsFlowTest {
             CompositionLocalProvider(LocalAppContainer provides AppContainer(db, settings)) { AppTheme { AppRoot() } }
         }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun account(uid: String, title: String) = AccountEntity(uid, title, "KZT", "cash", null, 0, null, false, true, false, false, "", "")
 

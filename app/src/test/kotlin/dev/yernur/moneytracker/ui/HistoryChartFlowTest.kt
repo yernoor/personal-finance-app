@@ -21,7 +21,6 @@ import dev.yernur.moneytracker.data.db.CategoryEntity
 import dev.yernur.moneytracker.data.db.TransactionType
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -33,7 +32,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h891dp") // a phone-sized screen: the ring needs room
 class HistoryChartFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private lateinit var container: AppContainer
 
@@ -56,9 +56,6 @@ class HistoryChartFlowTest {
         container.ledger.saveTransaction(draft("salary", 1_000_000, TransactionType.Income))
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { AppRoot() } } }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private fun eventually(condition: () -> Boolean) {
         val deadline = System.nanoTime() + 5_000_000_000L

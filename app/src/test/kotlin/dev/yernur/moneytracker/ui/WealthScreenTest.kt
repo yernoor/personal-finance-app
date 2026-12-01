@@ -23,7 +23,6 @@ import dev.yernur.moneytracker.data.db.TransactionType
 import dev.yernur.moneytracker.data.db.ManualKind
 import dev.yernur.moneytracker.data.db.CashflowKind
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -37,7 +36,8 @@ import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
 class WealthScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private lateinit var container: AppContainer
     /** What "Try other numbers in the calculator" handed over. */
@@ -54,9 +54,6 @@ class WealthScreenTest {
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { WealthScreen(onCompound = {}, onBack = {}, onCompoundWith = { s, m, r, y -> handed = listOf(s, m, r, y) }) } } }
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("net-worth").fetchSemanticsNodes().isNotEmpty() }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     /** The Add buttons sit at different heights of a scrolling column. */
     private fun open(tag: String) {

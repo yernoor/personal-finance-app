@@ -16,7 +16,6 @@ import dev.yernur.moneytracker.data.db.FxRateEntity
 import dev.yernur.moneytracker.data.wealth.Capitalization
 import dev.yernur.moneytracker.data.wealth.ContributionTiming
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -28,7 +27,8 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class CompoundScreenTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private lateinit var container: AppContainer
 
@@ -39,9 +39,6 @@ class CompoundScreenTest {
         container = AppContainer(db)
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { CompoundScreen {} } } }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     @Test
     fun theDefaultExample_showsTheHandCheckedBalance() {
@@ -110,17 +107,17 @@ class CompoundFormTest {
 
 @RunWith(RobolectricTestRunner::class)
 class CompoundScreenInDollarsTest {
-    @get:Rule val compose = createComposeRule()
+    private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
 
     @Test
     fun openingWithDollarsAlreadyChosen_convertsTheExampleAmounts_insteadOfLabellingTengeAsDollars() {
-        val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
         runBlocking { db.fxRateDao().upsertAll(listOf(FxRateEntity("USD", 450.0, "2026-11-04"))) }
         val container = AppContainer(db)
         container.settings.setWealthCurrency("USD")
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { CompoundScreen {} } } }
         compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("compound-start").assertTextContains("2222.22", substring = true) }.isSuccess }
         compose.onNodeWithTag("compound-balance").assertTextContains("$", substring = true)
-        db.close()
     }
 }

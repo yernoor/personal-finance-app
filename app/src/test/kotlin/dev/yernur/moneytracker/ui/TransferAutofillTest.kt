@@ -22,7 +22,6 @@ import dev.yernur.moneytracker.data.db.AppDatabase
 import dev.yernur.moneytracker.data.db.FxRateEntity
 import dev.yernur.moneytracker.data.wealth.updatedLabel
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -33,7 +32,8 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class TransferAutofillTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private lateinit var container: AppContainer
 
@@ -52,9 +52,6 @@ class TransferAutofillTest {
         container.settings.setRatesUpdatedAt(UPDATED_AT)
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { EntryScreen(null, EntryKind.Transfer, onLeave = {}) } } }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     /** Account tiles sit in a horizontally scrolling row that the tiny test screen cuts off, so they are picked by their click action. */
     private fun pick(tag: String) = compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)

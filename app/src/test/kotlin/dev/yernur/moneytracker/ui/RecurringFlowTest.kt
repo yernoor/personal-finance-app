@@ -28,7 +28,6 @@ import dev.yernur.moneytracker.data.db.CategoryEntity
 import dev.yernur.moneytracker.data.db.TransactionType
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -39,7 +38,8 @@ import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class RecurringFlowTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
     private lateinit var db: AppDatabase
     private lateinit var container: AppContainer
     private val today = LocalDate.now()
@@ -56,9 +56,6 @@ class RecurringFlowTest {
         save(today, "Lunch", 450_000)
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides container) { AppTheme { AppRoot() } } }
     }
-
-    @After
-    fun tearDown() = db.close()
 
     private suspend fun save(date: LocalDate, comment: String, amount: Long) =
         container.ledger.saveTransaction(TransactionDraft(null, TransactionType.Expense, "main", "food", amount, date.toString(), comment, emptySet()))

@@ -31,11 +31,12 @@ import org.robolectric.Shadows.shadowOf
 
 @RunWith(RobolectricTestRunner::class)
 class FeedbackScreenTest {
-    @get:Rule val compose = createComposeRule()
+    private val db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java).allowMainThreadQueries().build()
+    @get:Rule(order = 0) val closeDb = CloseAfterScreen { db }
+    @get:Rule(order = 1) val compose = createComposeRule()
 
     @Test fun `send needs a title and opens a prefilled issue of the repo`() {
         val app = ApplicationProvider.getApplicationContext<android.app.Application>()
-        val db = Room.inMemoryDatabaseBuilder(app, AppDatabase::class.java).allowMainThreadQueries().build()
         compose.setContent { CompositionLocalProvider(LocalAppContainer provides AppContainer(db)) { AppTheme { FeedbackScreen {} } } }
 
         compose.onNodeWithTag("send-feedback").assertIsNotEnabled()
@@ -47,7 +48,6 @@ class FeedbackScreenTest {
         assertEquals(Intent.ACTION_VIEW, intent.action)
         val url = intent.data.toString()
         assertTrue(url, url.startsWith("https://github.com/yernoor/personal-finance-app/issues/new?labels=enhancement&title=Dark%20chart"))
-        db.close()
     }
 }
 
