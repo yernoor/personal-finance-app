@@ -160,8 +160,8 @@ interface TransactionDao {
     @Query("SELECT uid, date, type, categoryUid, accountUid, comment, COALESCE(amountInDefaultCurrency, 0) AS amount, COALESCE(amountInAccountCurrency, amountInRealCurrency, 0) AS accountAmount, created FROM transactions WHERE isRemoved = 0 AND type = 'Expense' AND categoryUid = :categoryUid ORDER BY date DESC, created DESC")
     suspend fun getFullInCategory(categoryUid: String): List<TxFull>
 
-    @Query("SELECT MIN(date) FROM transactions WHERE isRemoved = 0")
-    fun observeEarliestDate(): Flow<String?>
+    @Query("SELECT MIN(date) FROM transactions WHERE isRemoved = 0 AND accountUid NOT IN (:hidden)")
+    fun observeEarliestDate(hidden: Set<String> = emptySet()): Flow<String?>
 
     @Query("SELECT MIN(date) FROM transactions WHERE isRemoved = 0")
     suspend fun earliestDate(): String?

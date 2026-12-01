@@ -39,6 +39,8 @@ import androidx.glance.text.TextStyle
 import androidx.compose.ui.unit.sp
 import dev.yernur.moneytracker.MoneyApp
 import dev.yernur.moneytracker.R
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import java.time.format.TextStyle as DateTextStyle
 import java.util.Locale
 
@@ -54,9 +56,16 @@ abstract class MoneyWidget(private val cellsWide: Int, private val cellsHigh: In
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val container = (context.applicationContext as MoneyApp).container
-        val data = loadWidgetData(container.db, container.forecasts)
+        // Observed because, per the Glance docs, update() recomposes a live session without running provideGlance again.
+        val changes = combine(container.settings.showAllAccounts, container.db.accountDao().observeAll(), container.forecasts.observe()) { showAll, _, _ ->
+            loadWidgetData(container.db, container.forecasts, showAll)
+        }
+        val first = changes.first()
         val style = container.settings.widgetStyle.value
-        provideContent { GlanceTheme { Content(context, data, widgetPalette(context, style), style.dotNumerals) } }
+        provideContent {
+            val data by remember { changes }.collectAsState(first)
+            GlanceTheme { Content(context, data, widgetPalette(context, style), style.dotNumerals) }
+        }
     }
 
     /** Android 15+: the picker shows the real widget, drawn with fictional numbers in the look the owner chose. */

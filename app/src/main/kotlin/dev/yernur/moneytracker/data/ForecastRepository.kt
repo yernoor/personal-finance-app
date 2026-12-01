@@ -23,15 +23,16 @@ class ForecastRepository(
     /** The earliest month any projection needs: [HISTORY_MONTHS] full months before this one. */
     private fun window(now: LocalDate) = YearMonth.from(now).minusMonths(HISTORY_MONTHS.toLong()).atDay(1).toString() to now.toString()
 
-    fun observe(): Flow<Forecast> = days.distinctUntilChanged().flatMapLatest { now ->
+    /** Operations of the [hidden] accounts are left out. Ended bills are not: a bill has no account. */
+    fun observe(hidden: Set<String> = emptySet()): Flow<Forecast> = days.distinctUntilChanged().flatMapLatest { now ->
         val (from, to) = window(now)
         combine(
             db.transactionDao().observeLite(from, to), db.categoryDao().observeAll(),
-            db.transactionDao().observeEarliestDate(), settings.warnThreshold, db.billDao().observeAll(),
+            db.transactionDao().observeEarliestDate(hidden), settings.warnThreshold, db.billDao().observeAll(),
         ) { rows, categories, earliest, threshold, bills ->
-            forecast(rows, categories.filter { !it.isRemoved }, now, earliest?.let(LocalDate::parse), threshold, endedLastMonth(bills, now))
+            forecast(rows.filter { it.accountUid !in hidden }, categories.filter { !it.isRemoved }, now, earliest?.let(LocalDate::parse), threshold, endedLastMonth(bills, now))
         }
     }
 
-    suspend fun current(): Forecast = observe().first()
+    suspend fun current(hidden: Set<String> = emptySet()): Forecast = observe(hidden).first()
 }
