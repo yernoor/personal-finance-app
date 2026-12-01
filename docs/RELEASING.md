@@ -3,7 +3,9 @@
 ## Branches
 - `main` is always releasable. Do not commit to it directly.
 - Work on a branch per change (`feat/…`, `fix/…`, `docs/…`, `chore/…`), push it, open a pull request into `main`.
-  The **CI** workflow (`.github/workflows/ci.yml`) runs the unit tests and a debug build on every pull request.
+  The **CI** workflow (`.github/workflows/ci.yml`) runs the unit tests and a debug build on every pull request. On a push to `main` it only
+  compiles: that fills the Gradle cache, which only `main` writes and pull requests and tags read. The release tests the merged commit;
+  when a merge gets no release, the Tag workflow starts CI with tests on `main` instead.
 - Commit messages: `type: subject`, one line (see the global style in CLAUDE.md).
 
 ## Cutting a release

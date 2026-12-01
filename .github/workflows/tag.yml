@@ -36,3 +36,10 @@ jobs:
           fi
           # GitHub does not start workflows from a tag pushed with the workflow token; workflow_dispatch is the exception.
           gh workflow run release.yml --ref "$tag"
+      # No release means nothing else tests this merge (ci.yml does not test pushes to main).
+      - name: Test the merge when no release follows
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }} # works even when checkout is what failed
+        run: gh workflow run ci.yml --ref main
