@@ -33,6 +33,8 @@ import dev.yernur.moneytracker.data.wealth.FxRepository
 import dev.yernur.moneytracker.data.wealth.NbkRatesClient
 import dev.yernur.moneytracker.data.wealth.WealthRepository
 import kotlinx.coroutines.Dispatchers
+import dev.yernur.moneytracker.data.hiddenAccountUids
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -141,6 +143,11 @@ class MoneyApp : Application() {
         dev.yernur.moneytracker.data.BillReminderWorker.schedule(this)
         dev.yernur.moneytracker.data.update.UpdateCheckWorker.schedule(this)
         kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch { dev.yernur.moneytracker.widget.updateWidgetPreviews(this@MoneyApp) }
+        kotlinx.coroutines.CoroutineScope(Dispatchers.Default).launch {
+            // Also runs once at launch, which covers a restored backup and the demo switch (both restart the app).
+            combine(container.db.accountDao().observeAll(), container.settings.showAllAccounts, ::hiddenAccountUids).distinctUntilChanged()
+                .collect { runCatching { dev.yernur.moneytracker.widget.updateAllWidgets(this@MoneyApp) } }
+        }
     }
 
     val container by lazy {

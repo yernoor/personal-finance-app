@@ -1,6 +1,7 @@
 package dev.yernur.moneytracker.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.offset
@@ -35,13 +36,17 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,6 +59,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.yernur.moneytracker.data.Money
@@ -63,11 +71,43 @@ private val TILE_SHAPE = RoundedCornerShape(18.dp)
 
 private fun AccountEntity.shownTitle() = title.ifBlank { "Main" }
 
+@Composable
+private fun revealFade() = tween<Float>(if (LocalReduceMotion.current) 0 else 200)
+
+/** An account's balance; for one hidden from the total, dots until [reveal]. */
+@Composable
+private fun AccountBalance(account: AccountEntity, balance: Long?, reveal: Boolean, style: TextStyle) {
+    // Keyed by account: otherwise picking a hidden account would draw its balance in the fading-out text.
+    key(account.uid) {
+        Crossfade(account.ignoreInBalance && !reveal, animationSpec = revealFade(), label = "balance") { masked ->
+            val text = if (masked) "•••• ${account.currencyCode}" else balance?.let { Money.format(it, account.currencyCode) } ?: account.currencyCode
+            val spoken = if (masked) Modifier.semantics { contentDescription = "Balance hidden, ${account.currencyCode}" } else Modifier
+            Text(text, spoken, style = style, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+/** The eye that shows or masks the balances of every hidden account. It fades in only while one is on screen ([visible]). */
+@Composable
+fun RevealButton(visible: Boolean, revealed: Boolean, onToggle: () -> Unit) {
+    val action = if (revealed) "Hide hidden balances" else "Show hidden balances"
+    AnimatedVisibility(visible, enter = fadeIn(revealFade()), exit = fadeOut(revealFade())) {
+        IconButton({ if (visible) onToggle() }, Modifier.size(40.dp).semantics { contentDescription = action }.testTag("reveal-balances")) {
+            Crossfade(revealed, animationSpec = revealFade(), label = "eye") { open ->
+                Icon(
+                    if (open) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff, null, Modifier.size(20.dp),
+                    tint = if (open) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 /** One account as a tile: its icon, name and balance. [dimmed] marks the account the other side of a transfer already uses; a refused tap shakes it. */
 @Composable
 fun AccountTile(
     account: AccountEntity, balance: Long?, selected: Boolean, tag: String, modifier: Modifier = Modifier,
-    dimmed: Boolean = false, rejection: Rejection? = null, ownHighlight: Boolean = true, onClick: () -> Unit,
+    dimmed: Boolean = false, rejection: Rejection? = null, ownHighlight: Boolean = true, reveal: Boolean = false, onClick: () -> Unit,
 ) {
     val shake = remember { Animatable(0f) }
     LaunchedEffect(rejection) {
@@ -83,7 +123,7 @@ fun AccountTile(
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             IconBadge(account.icon, account.color, size = 40.dp)
             Text(account.shownTitle(), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(balance?.takeIf { !account.ignoreInBalance }?.let { Money.format(it, account.currencyCode) } ?: account.currencyCode, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant, maxLines = 1)
+            AccountBalance(account, balance, reveal, MaterialTheme.typography.labelSmall)
         }
         if (account.ignoreInBalance) Icon(Icons.Outlined.VisibilityOff, "Hidden from the total", Modifier.align(Alignment.TopEnd).padding(8.dp).size(16.dp), tint = scheme.onSurfaceVariant)
     }
@@ -99,7 +139,7 @@ private val TILE_GAP = 10.dp
 @Composable
 fun AccountStrip(
     accounts: List<AccountEntity>, balances: Map<String, Long>, selected: String?, tagPrefix: String,
-    blockedUid: String? = null, rejection: Rejection? = null, onPick: (String) -> Unit,
+    blockedUid: String? = null, rejection: Rejection? = null, reveal: Boolean = false, onPick: (String) -> Unit,
 ) {
     val index = accounts.indexOfFirst { it.uid == selected }
     var lastIndex by remember { mutableStateOf(0) }
@@ -112,7 +152,7 @@ fun AccountStrip(
             accounts.forEach { account ->
                 AccountTile(
                     account, balances[account.uid], account.uid == selected, "$tagPrefix-${account.uid}",
-                    dimmed = account.uid == blockedUid && account.uid != selected, rejection = rejection, ownHighlight = false,
+                    dimmed = account.uid == blockedUid && account.uid != selected, rejection = rejection, ownHighlight = false, reveal = reveal,
                 ) { onPick(account.uid) }
             }
         }
@@ -130,9 +170,11 @@ fun AccountPicker(
     accounts: List<AccountEntity>, balances: Map<String, Long>, selected: String?, tagPrefix: String,
     /** Always the one-line form, however many accounts are visible (the Wallet payment sheet, where room is short). */
     compact: Boolean = false,
+    reveal: Boolean = false,
+    expandedState: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
     onPick: (String) -> Unit,
 ) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by expandedState
     val visible = accounts.filter { !it.ignoreInBalance }
     val chosen = accounts.firstOrNull { it.uid == selected }
     if (compact || visible.size <= 1) {
@@ -147,12 +189,12 @@ fun AccountPicker(
                 if (chosen != null) IconBadge(chosen.icon, chosen.color, size = 40.dp)
                 Column(Modifier.weight(1f)) {
                     Text(chosen?.shownTitle() ?: "Choose an account", style = MaterialTheme.typography.bodyLarge)
-                    if (chosen != null) Text(balances[chosen.uid]?.takeIf { !chosen.ignoreInBalance }?.let { Money.format(it, chosen.currencyCode) } ?: chosen.currencyCode, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (chosen != null) AccountBalance(chosen, balances[chosen.uid], reveal, MaterialTheme.typography.bodySmall)
                 }
                 Icon(Icons.Outlined.ExpandMore, if (expanded) "Hide accounts" else "Show all accounts", Modifier.rotate(turn))
             }
             AnimatedVisibility(expanded, enter = expandVertically(tween(400)) + fadeIn(tween(250)), exit = shrinkVertically(tween(300)) + fadeOut(tween(200))) {
-                AccountStrip(accounts, balances, selected, tagPrefix) { onPick(it); expanded = false }
+                AccountStrip(accounts, balances, selected, tagPrefix, reveal = reveal) { onPick(it); expanded = false }
             }
         }
     } else {
@@ -161,7 +203,7 @@ fun AccountPicker(
             accounts.forEach { account ->
                 val shown = !account.ignoreInBalance || expanded || account.uid == selected
                 AnimatedVisibility(shown, enter = expandHorizontally(tween(350)) + fadeIn(tween(250)), exit = shrinkHorizontally(tween(300)) + fadeOut(tween(200))) {
-                    Box(Modifier.padding(end = 10.dp)) { AccountTile(account, balances[account.uid], account.uid == selected, "$tagPrefix-${account.uid}") { onPick(account.uid) } }
+                    Box(Modifier.padding(end = 10.dp)) { AccountTile(account, balances[account.uid], account.uid == selected, "$tagPrefix-${account.uid}", reveal = reveal) { onPick(account.uid) } }
                 }
             }
             if (hidden.isNotEmpty()) Column(

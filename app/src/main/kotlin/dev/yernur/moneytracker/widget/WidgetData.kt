@@ -3,6 +3,7 @@ package dev.yernur.moneytracker.widget
 import dev.yernur.moneytracker.data.ForecastRepository
 import dev.yernur.moneytracker.data.db.AppDatabase
 import dev.yernur.moneytracker.data.db.TransactionType
+import dev.yernur.moneytracker.data.hiddenAccountUids
 import kotlinx.coroutines.flow.first
 import java.time.LocalDate
 import java.util.Locale
@@ -30,27 +31,36 @@ data class WidgetData(
     val recent: List<RecentOp>,
 )
 
-/** Reads the widget numbers from the same forecast the Home screen uses, so the two never disagree. */
-suspend fun loadWidgetData(db: AppDatabase, forecasts: ForecastRepository, today: LocalDate = LocalDate.now()): WidgetData {
-    val forecast = forecasts.current()
+/**
+ * Spending and operations skip the hidden accounts unless [showAll], like Home. Limits count every account, like the app's own limit warnings.
+ */
+suspend fun loadWidgetData(db: AppDatabase, forecasts: ForecastRepository, showAll: Boolean, today: LocalDate = LocalDate.now()): WidgetData {
+    val allAccounts = db.accountDao().getAll()
+    val hidden = hiddenAccountUids(allAccounts, showAll)
+    val forecast = forecasts.current(hidden)
+    val limitForecast = forecasts.current()
     val titles = db.categoryDao().getAll().associate { it.uid to it.title }
-    val accounts = db.accountDao().getAll().associate { it.uid to it.title }
-    val todayRows = db.transactionDao().getLite(today.toString(), today.toString()).filter { it.type == TransactionType.Expense }
-    val limits = forecast.categories.filter { it.limit != null && it.limit > 0 }
+    val accounts = allAccounts.associate { it.uid to it.title }
+    val todayRows = db.transactionDao().getLite(today.toString(), today.toString()).filter { it.type == TransactionType.Expense && it.accountUid !in hidden }
+    val limits = limitForecast.categories.filter { it.limit != null && it.limit > 0 }
         .map { LimitBar(titles[it.categoryUid] ?: "Other", it.spent, it.limit!!) }
         .sortedByDescending { it.spent.toDouble() / it.limit }
-    val top = forecast.categories.filter { it.spent > 0 }.sortedByDescending { it.spent }
-        .map { CategorySpend(titles[it.categoryUid] ?: "Balance correction", it.spent) }
-    val recent = db.transactionDao().observeDetail(today.minusDays(60).toString(), today.toString()).first().take(12).map {
+    // The whole month, like Home: the forecast stops at today, so an expense dated later this month would be missing.
+    val monthRows = db.transactionDao().getLite(today.withDayOfMonth(1).toString(), today.withDayOfMonth(today.lengthOfMonth()).toString())
+        .filter { it.type == TransactionType.Expense && it.accountUid !in hidden }
+    val top = monthRows.groupBy { it.categoryUid }.mapValues { (_, rows) -> rows.sumOf { it.amount } }.entries
+        .filter { it.value > 0 }.sortedByDescending { it.value }
+        .map { CategorySpend(titles[it.key] ?: "Balance correction", it.value) }
+    val recent = db.transactionDao().observeDetail(today.minusDays(60).toString(), today.toString()).first().filter { it.accountUid !in hidden }.take(12).map {
         RecentOp(
             it.uid, titles[it.categoryUid] ?: "Balance correction", it.comment?.takeIf { c -> c.isNotBlank() } ?: accounts[it.accountUid].orEmpty(),
             it.amount, it.type == TransactionType.Income,
         )
     }
     return WidgetData(
-        month = today, monthSpent = forecast.spentAll, projected = forecast.projected,
+        month = today, monthSpent = monthRows.sumOf { it.amount }, projected = forecast.projected,
         todaySpent = todayRows.sumOf { it.amount }, todayCount = todayRows.size,
-        overLimit = forecast.warnings.isNotEmpty(), limits = limits, topCategories = top, recent = recent,
+        overLimit = limitForecast.warnings.isNotEmpty(), limits = limits, topCategories = top, recent = recent,
     )
 }
 

@@ -77,14 +77,88 @@ class AccountPickerTest {
     }
 
     @Test
-    fun aHiddenAccountShowsNoBalance_evenWhenSelected() {
+    fun aHiddenAccountsBalanceIsMasked_evenWhenSelected() {
         waitForTag("account-line")
         compose.onNodeWithTag("account-line").performClick()
         waitForTag("account-usd")
-        compose.onNodeWithTag("account-usd").assertTextEquals("Dollars", "USD") // currency only: no balance
+        compose.onNodeWithTag("account-usd").assertTextEquals("Dollars", "•••• USD")
         compose.onNodeWithTag("account-main").assertTextEquals("Main", "₸0") // a visible account does
         compose.onNodeWithTag("account-usd").performSemanticsAction(SemanticsActions.OnClick) // selected, and closed: the line shows the currency too
         compose.waitUntil(10_000) { count("account-usd") == 0 }
-        compose.onNodeWithTag("account-line").assertTextEquals("Dollars", "USD")
+        compose.onNodeWithTag("account-line").assertTextEquals("Dollars", "•••• USD")
+    }
+
+    @Test
+    fun pickingAHiddenAccount_neverDrawsItsBalanceWhileTheTextChanges() {
+        waitForTag("account-line")
+        compose.onNodeWithTag("account-line").performClick()
+        waitForTag("account-usd")
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("account-usd").performSemanticsAction(SemanticsActions.OnClick)
+        // The pick lands asynchronously: step frames until the line changes, well inside the 200 ms fade.
+        for (frame in 1..100) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+            if (runCatching { compose.onNodeWithTag("account-line").assertTextContains("Dollars") }.isSuccess) break
+        }
+        compose.onNodeWithTag("account-line").assertTextEquals("Dollars", "•••• USD") // a fading-out copy would add a second text
+        compose.mainClock.autoAdvance = true
+    }
+
+    @Test
+    fun theEyeRevealsHiddenBalances_onTheLineAndTheTiles_andStaysOnAcrossKinds() {
+        waitForTag("account-line")
+        compose.onNodeWithTag("account-line").performClick()
+        waitForTag("account-usd")
+        compose.onNodeWithTag("reveal-balances").performClick()
+        compose.onNodeWithTag("account-usd").assertTextEquals("Dollars", "$0")
+        compose.onNodeWithTag("account-usd").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(10_000) { count("account-usd") == 0 }
+        compose.onNodeWithTag("account-line").assertTextEquals("Dollars", "$0")
+
+        compose.onNodeWithTag("kind-Income").performClick()
+        compose.waitUntil(10_000) { runCatching { compose.onNodeWithTag("kind-Income").assertIsSelected(); true }.getOrDefault(false) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("account-line").assertTextEquals("Dollars", "$0")
+
+        compose.onNodeWithTag("kind-Transfer").performClick()
+        waitForTag("to-usd")
+        compose.onNodeWithTag("from-usd").assertTextEquals("Dollars", "$0")
+        compose.onNodeWithTag("to-usd").assertTextEquals("Dollars", "$0")
+        compose.onNodeWithTag("reveal-balances").performClick() // one eye masks both rows
+        compose.onNodeWithTag("from-usd").assertTextEquals("Dollars", "•••• USD")
+        compose.onNodeWithTag("to-usd").assertTextEquals("Dollars", "•••• USD")
+    }
+
+    @Test
+    fun theEyeIsThereOnlyWhileHiddenAccountsAre_andTuckingThemAwayMasksAgain() = eyeFollows("account-line")
+
+    @Test
+    fun theEyeFollowsTheHiddenTile_withSeveralVisibleAccounts() {
+        runBlocking { db.accountDao().upsert(db.accountDao().getAll().single { it.uid == "main" }.copy(uid = "cash", title = "Cash")) }
+        waitForTag("account-hidden-toggle")
+        eyeFollows("account-hidden-toggle")
+    }
+
+    private fun eyeFollows(toggle: String) {
+        fun tapToggle() = compose.onNodeWithTag(toggle).performSemanticsAction(SemanticsActions.OnClick)
+        waitForTag(toggle)
+        assertEquals(0, count("reveal-balances"))
+        tapToggle()
+        waitForTag("reveal-balances")
+        compose.onNodeWithTag("reveal-balances").performClick()
+        compose.onNodeWithTag("account-usd").assertTextEquals("Dollars", "$0")
+        tapToggle()
+        compose.waitUntil(10_000) { count("reveal-balances") == 0 }
+        tapToggle()
+        waitForTag("reveal-balances")
+        compose.onNodeWithTag("account-usd").assertTextEquals("Dollars", "•••• USD")
+    }
+
+    @Test
+    fun withoutHiddenAccounts_thereIsNoEye() {
+        runBlocking { db.accountDao().upsert(db.accountDao().getAll().single { it.uid == "usd" }.copy(ignoreInBalance = false)) }
+        compose.waitUntil(10_000) { count("account-main") > 0 } // two visible accounts: tiles
+        assertEquals(0, count("reveal-balances"))
     }
 }
