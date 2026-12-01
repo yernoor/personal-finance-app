@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -46,7 +48,10 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         // Robolectric loads its native runtime and Glance's protobuf uses sun.misc.Unsafe: allowed explicitly, so JDK 25 does not warn on every run.
-        unitTests.all { it.jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow") }
+        unitTests.all {
+            it.jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
+            it.testLogging.exceptionFormat = TestExceptionFormat.FULL // a CI-only failure leaves nothing but the log
+        }
     }
 
     // Exported Room schemas feed the migration test (Robolectric reads them as assets). Debug builds only; ~30 KB.
